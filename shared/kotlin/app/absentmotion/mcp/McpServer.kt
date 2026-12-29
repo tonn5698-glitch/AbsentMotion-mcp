@@ -2,7 +2,6 @@ package app.absentmotion.mcp
 
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONParserConfiguration
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -84,7 +83,7 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
 
     private fun handle(line: ByteArray) {
         val message = try {
-            JSONObject(String(line, Charsets.UTF_8), JSONParserConfiguration().withStrictMode(true))
+            JSONObject(String(line, Charsets.UTF_8))
         } catch (e: Exception) {
             return send(error(JSONObject.NULL, if (line.firstOrNull() == '['.code.toByte()) -32600 else -32700, if (line.firstOrNull() == '['.code.toByte()) "Batches are not supported." else "The message is not valid JSON."))
         }
@@ -109,13 +108,9 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
         }
     }
 
-    /**
-     * Handles one JSON-RPC message synchronously and returns the reply, or null for a notification.
-     * Used by transports without a persistent stream (HTTP). Progress notifications go to [notify].
-     */
     fun handleText(text: String, notify: (JSONObject) -> Unit = {}): JSONObject? {
         val message = try {
-            JSONObject(text, JSONParserConfiguration().withStrictMode(true))
+            JSONObject(text)
         } catch (e: Exception) {
             val batch = text.trimStart().startsWith("[")
             return error(JSONObject.NULL, if (batch) -32600 else -32700, if (batch) "Batches are not supported." else "The message is not valid JSON.")
@@ -223,7 +218,10 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
             }
             if (value is String) {
                 if (value.length > schema.optInt("maxLength", 4000)) throw ToolError("$label is too long.")
-                schema.optJSONArray("enum")?.let { options -> if (options.toList().none { it == value }) throw ToolError("$label must be one of ${options.toList().joinToString(", ")}.") }
+                schema.optJSONArray("enum")?.let { options ->
+                    val values = List(options.length()) { options.get(it) }
+                    if (values.none { it == value }) throw ToolError("$label must be one of ${values.joinToString(", ")}.")
+                }
                 schema.optString("pattern").takeIf { it.isNotEmpty() }?.let { if (!Regex(it).matches(value)) throw ToolError("$label is not in the expected form.") }
             }
             if (value is JSONArray) {

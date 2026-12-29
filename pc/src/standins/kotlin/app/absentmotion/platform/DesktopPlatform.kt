@@ -630,6 +630,8 @@ fun currentPid(): Long = ProcessHandle.current().pid()
 fun processAlive(pid: Long, written: Long): Boolean =
     ProcessHandle.of(pid).map { p -> p.isAlive && p.info().startInstant().map { it.toEpochMilli() <= written + 2000 }.orElse(true) }.orElse(false)
 
+fun exportLocation(uri: Uri?, where: String): String = uri?.toFile()?.absolutePath ?: where
+
 fun startMcpHost(context: Context) {}
 
 fun stopMcpHost(context: Context) {}

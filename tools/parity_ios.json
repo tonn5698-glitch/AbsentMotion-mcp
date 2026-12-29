@@ -1,5 +1,10 @@
 {
   "screens": {
+    "ui/home/McpRows.kt": {
+      "swift": [],
+      "reason": "Android MCP settings rows; the iPhone app has no MCP server yet",
+      "hash": "71469f1c8a1c"
+    },
     "desk/DeskMenu.kt": {
       "swift": ["Core/DeskMenu.swift"],
       "hash": "8ecc82f9f016"
@@ -621,7 +626,7 @@
     },
     "ui/home/SettingsPage.kt": {
       "swift": ["Home/SettingsPage.swift"],
-      "hash": "ddf81c6b0aac"
+      "hash": "449642f1a00e"
     },
     "ui/home/SmoothSlowmoScreen.kt": {
       "swift": ["Tools/SmoothSlowmo.swift"],
@@ -706,6 +711,7 @@
     }
   },
   "strings": {
+    "Android MCP settings rows and notification, not on iPhone": ["desk_mcp_switch", "desk_mcp_copied", "mcp_address", "mcp_copy_json", "mcp_copy_url", "mcp_error", "mcp_mobile_note", "mcp_new_token", "mcp_off", "mcp_running", "mcp_service_running", "mcp_service_stop", "mcp_starting"],
     "VoiceOver says this in its own words, or the list fades instead of showing an arrow": ["a11y_select_layer", "export_more_below"],
     "only shown when a finished export waits for a separate save; the iPhone saves to Photos by itself": ["export_saving"],
     "Android notice for low-memory phones, not on iPhone": ["low_memory_body", "low_memory_title"],
@@ -734,6 +740,8 @@
     "the iPhone camera is the system camera with its own texts, flash and switch; the self-timer is added to it in Core/Native.swift": ["camera_access", "camera_allow", "camera_auto", "camera_close", "camera_discard_text", "camera_discard_title", "camera_error_photo", "camera_error_save_photo", "camera_error_save_video", "camera_error_start_recording", "camera_flash", "camera_keep_recording", "camera_off", "camera_on", "camera_permission_explain", "camera_photo", "camera_switch", "camera_take_photo", "camera_video", "no_camera_was_found_on_this", "no_sound_microphone_access_is_off"]
   },
   "empty": {
+    "startMcpHost": "the Android app starts an MCP foreground service; the iPhone app has no MCP server yet",
+    "stopMcpHost": "the Android app stops the MCP foreground service; the iPhone app has no MCP server yet",
     "captionCpuLevel": "picks an ARM instruction level for Android; iPhones use one build",
     "loadAiLibrary": "the libraries are linked into the iPhone app",
     "loadCaptionLibrary": "the libraries are linked into the iPhone app",

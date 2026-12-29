@@ -2085,6 +2085,10 @@
     }
   ],
   "android_only": {
+    "app/absentmotion/mcp/McpService.kt": {
+      "desktop": "pc/src/main/kotlin/app/absentmotion/pc/mcp/McpMain.kt",
+      "reason": "Android foreground service keeping the shared MCP HTTP server alive in the background; the desktop app runs MCP over stdio from McpMain.kt"
+    },
     "app/absentmotion/platform/Peripherals.kt": {
       "desktop": null,
       "feature": "plat.keyboard",

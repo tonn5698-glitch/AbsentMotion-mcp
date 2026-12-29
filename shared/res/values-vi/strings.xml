@@ -3850,4 +3850,15 @@
     <plurals name="effects_will_be_added">
         <item quantity="other">%1$s hiệu ứng sẽ được thêm</item>
     </plurals>
+    <string name="mcp_mobile_note">Ứng dụng AI có thể sửa project của bạn ngay cả khi AbsentMotion đang chạy nền. Hãy dán địa chỉ này vào Cursor, OpenCode, Codex hoặc ứng dụng MCP khác trên cùng Wi-Fi. Project đang mở trong trình sửa không thể bị thay đổi.</string>
+    <string name="mcp_address">Địa chỉ (cùng Wi-Fi)</string>
+    <string name="mcp_copy_url">Sao chép địa chỉ</string>
+    <string name="mcp_copy_json">Sao chép JSON</string>
+    <string name="mcp_running">Đang nghe cổng %1$d</string>
+    <string name="mcp_off">Đang tắt</string>
+    <string name="mcp_starting">Đang khởi động…</string>
+    <string name="mcp_error">Không thể khởi động: %1$s</string>
+    <string name="mcp_new_token">Tạo token mới</string>
+    <string name="mcp_service_running">Ứng dụng AI có thể sửa project (MCP)</string>
+    <string name="mcp_service_stop">Dừng</string>
 </resources>

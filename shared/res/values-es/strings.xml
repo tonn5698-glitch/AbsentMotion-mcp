@@ -3946,4 +3946,15 @@
         <item quantity="many">Se agregarán %1$s efectos</item>
         <item quantity="other">Se agregarán %1$s efectos</item>
     </plurals>
+    <string name="mcp_mobile_note">AI apps can edit your projects in the background while AbsentMotion is not on screen. Paste the address into Cursor, OpenCode, Codex or another MCP app on the same Wi-Fi. Projects open in the editor cannot be changed.</string>
+    <string name="mcp_address">Address (same Wi-Fi)</string>
+    <string name="mcp_copy_url">Copy address</string>
+    <string name="mcp_copy_json">Copy JSON</string>
+    <string name="mcp_running">Listening on port %1$d</string>
+    <string name="mcp_off">Off</string>
+    <string name="mcp_starting">Starting…</string>
+    <string name="mcp_error">Could not start: %1$s</string>
+    <string name="mcp_new_token">New token</string>
+    <string name="mcp_service_running">AI apps can edit projects (MCP)</string>
+    <string name="mcp_service_stop">Stop</string>
 </resources>

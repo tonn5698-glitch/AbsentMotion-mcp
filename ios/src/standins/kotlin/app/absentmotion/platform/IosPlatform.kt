@@ -432,6 +432,8 @@ fun currentPid(): Long = android.os.Process.myPid().toLong()
 
 fun processAlive(pid: Long, written: Long): Boolean = pid == currentPid()
 
+fun exportLocation(uri: Uri?, where: String): String = uri?.toFile()?.absolutePath ?: uri?.toString() ?: where
+
 fun startMcpHost(context: Context) {}
 
 fun stopMcpHost(context: Context) {}

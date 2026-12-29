@@ -12,7 +12,6 @@ import java.net.URLDecoder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Streamable HTTP transport: one JSON-RPC message per POST to /mcp. Stateless. */
 class McpHttpServer(
     private val server: McpServer,
     private val port: Int,

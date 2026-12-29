@@ -11,7 +11,6 @@ import java.io.File
 
 const val McpDefaultPort = 47822
 
-/** Runs the shared MCP tools over HTTP inside the app (kept alive by the Android foreground service). */
 object McpHost {
     var listening by mutableStateOf(false)
         private set

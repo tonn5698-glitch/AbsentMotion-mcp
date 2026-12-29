@@ -1003,6 +1003,8 @@ fun currentPid(): Long = android.os.Process.myPid().toLong()
 
 fun processAlive(pid: Long, written: Long): Boolean = runCatching { java.io.File("/proc/$pid").exists() }.getOrDefault(false)
 
+fun exportLocation(uri: Uri?, where: String): String = uri?.let { if (it.scheme == "file") it.path else it.toString() } ?: where
+
 fun startMcpHost(context: Context) {
     runCatching { context.startForegroundService(android.content.Intent(context, app.absentmotion.mcp.McpService::class.java)) }
         .onFailure { android.util.Log.w("AMMcp", "cannot start the MCP service", it) }

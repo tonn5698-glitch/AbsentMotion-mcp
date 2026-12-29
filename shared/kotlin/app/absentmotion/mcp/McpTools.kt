@@ -577,7 +577,7 @@ class McpTools(private val p: McpProjects) {
         } catch (e: app.absentmotion.export.ExportError) {
             throw ToolError("The export failed: ${e.message}")
         }
-        return text(JSONObject().put("path", result.uris.firstOrNull()?.toFile()?.absolutePath ?: result.where))
+        return text(JSONObject().put("path", app.absentmotion.platform.exportLocation(result.uris.firstOrNull(), result.where)))
     }
 
     private fun editProject(a: JSONObject): JSONArray {
