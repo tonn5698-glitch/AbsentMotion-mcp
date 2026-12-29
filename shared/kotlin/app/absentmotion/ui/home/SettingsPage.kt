@@ -384,6 +384,9 @@ private fun Page(
                 SettingsSection.Playback -> {
                     Appear(1) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { PreviewRows(settings) } } }
                     Appear(2) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { PreviewCopyRows(settings) } } }
+                    if (!app.absentmotion.platform.PlatformFeatures.desktop) {
+                        Appear(3) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { McpMobileRows(settings) } } }
+                    }
                 }
                 SettingsSection.Projects -> {
                     Appear(1) { SettingsBubble { Column(Modifier.padding(vertical = 4.dp)) { ProjectFileRows(settings) } } }

@@ -820,7 +820,26 @@ class AppSettings(internal val context: Context) {
             .putInt("np.customWidth", v.customWidth).putInt("np.customHeight", v.customHeight)
             .putInt("np.fps", v.fps).putInt("np.background", v.background).putBoolean("np.tracks", v.tracks).apply()
 
+    private var mcpEnabledState by mutableStateOf(prefs.getBoolean("mcpEnabled", false))
+
+    var mcpEnabled: Boolean
+        get() = mcpEnabledState
+        set(value) { mcpEnabledState = value; prefs.edit().putBoolean("mcpEnabled", value).apply() }
+
+    private var mcpTokenState by mutableStateOf(
+        prefs.getString("mcpToken", null)?.takeIf { it.length >= 16 } ?: newMcpToken().also { prefs.edit().putString("mcpToken", it).apply() },
+    )
+
+    val mcpToken: String get() = mcpTokenState
+
+    fun regenerateMcpToken(): String = newMcpToken().also { mcpTokenState = it; prefs.edit().putString("mcpToken", it).apply() }
+
+    var mcpPort: Int
+        get() = prefs.getInt("mcpPort", app.absentmotion.mcp.McpDefaultPort).takeIf { it in 1024..65535 } ?: app.absentmotion.mcp.McpDefaultPort
+        set(value) { prefs.edit().putInt("mcpPort", value.coerceIn(1024, 65535)).apply() }
+
     companion object {
+        private fun newMcpToken(): String = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         const val LIGHTER_PREVIEW = "lighterPreview"
         fun lighterPreview(context: Context): Boolean = context.getSharedPreferences("settings", Context.MODE_PRIVATE).let { prefs ->
             if (prefs.contains(LIGHTER_PREVIEW)) prefs.getBoolean(LIGHTER_PREVIEW, false) else app.absentmotion.platform.weakComputer()

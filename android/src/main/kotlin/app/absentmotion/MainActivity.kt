@@ -236,6 +236,7 @@ class MainActivity : ComponentActivity() {
         store = ProjectStore(this)
         app.absentmotion.ui.theme.Themes.device = app.absentmotion.ui.theme.Themes.deviceFor(false, resources.configuration.smallestScreenWidthDp)
         settings = AppSettings(this)
+        if (settings.mcpEnabled) app.absentmotion.platform.startMcpHost(applicationContext)
         followScreenSize(resources.configuration)
         if (BuildConfig.DEBUG) app.absentmotion.platform.DeskDetect.forced = intent.getBooleanExtra("desklayout", false)
         app.absentmotion.platform.DeskDetect.refresh(this)
@@ -311,6 +312,7 @@ class MainActivity : ComponentActivity() {
             app.absentmotion.ui.theme.ThemeFadeHost { app.absentmotion.ui.theme.UiFontHost(settings) {
             app.absentmotion.ui.theme.FollowSystemTheme(settings)
             val open = editor
+            LaunchedEffect(open?.projectId) { app.absentmotion.mcp.McpLocks.hold(open?.projectId, filesDir) }
             val light = if ((open == null || open.toolOpen != 0) && editingTemplate == null) Am.homeIsLight else Am.editorIsLight
             val homeBg = Am.HomeBg
             LaunchedEffect(homeBg) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(homeBg.toArgb())) }

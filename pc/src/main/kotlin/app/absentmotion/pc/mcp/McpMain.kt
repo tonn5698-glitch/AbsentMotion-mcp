@@ -7,7 +7,7 @@ fun runMcp() {
     val protocol = FileOutputStream(FileDescriptor.out)
     System.setOut(System.err)
     System.setProperty("java.awt.headless", "true")
-    val projects = McpProjects(android.content.Desk.context)
+    val projects = McpProjects(android.content.Desk.context, android.content.Desk.dataDir)
     try {
         McpServer(McpTools(projects).all, { McpSwitch.enabled() }, app.absentmotion.desk.DeskInfo.version).serve(System.`in`, protocol)
     } finally {

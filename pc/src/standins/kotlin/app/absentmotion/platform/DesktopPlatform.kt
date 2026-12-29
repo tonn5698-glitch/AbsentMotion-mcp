@@ -625,4 +625,13 @@ internal fun encodeFrames(context: android.content.Context, out: java.io.File, w
     }
 }
 
+fun currentPid(): Long = ProcessHandle.current().pid()
+
+fun processAlive(pid: Long, written: Long): Boolean =
+    ProcessHandle.of(pid).map { p -> p.isAlive && p.info().startInstant().map { it.toEpochMilli() <= written + 2000 }.orElse(true) }.orElse(false)
+
+fun startMcpHost(context: Context) {}
+
+fun stopMcpHost(context: Context) {}
+
 fun <T> withAutoReleasePool(block: () -> T): T = block()

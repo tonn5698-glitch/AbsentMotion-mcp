@@ -1,45 +1,42 @@
-package app.absentmotion.pc.mcp
+package app.absentmotion.mcp
 
-import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import app.absentmotion.engine.EngineThread
 import app.absentmotion.library.ProjectId
 import app.absentmotion.library.ProjectStore
 import app.absentmotion.model.Scene
+import app.absentmotion.platform.Context
+import app.absentmotion.platform.currentPid
+import app.absentmotion.platform.processAlive
 import app.absentmotion.ui.theme.Am
 import java.io.File
-import java.util.Properties
 import java.util.concurrent.Executors
-
-object McpSwitch {
-    const val KEY = "mcpEnabled"
-
-    fun enabled(data: File = android.content.Desk.dataDir): Boolean = runCatching {
-        Properties().also { p -> data.resolve("prefs/settings.properties").inputStream().use(p::load) }.getProperty(KEY) == "true"
-    }.getOrDefault(false)
-}
 
 object McpLocks {
     private fun dir(data: File) = data.resolve("open-projects")
 
-    fun hold(id: String?, data: File = android.content.Desk.dataDir) {
+    fun hold(id: String?, data: File) {
         val folder = dir(data)
-        folder.listFiles()?.forEach { f -> if (f.readText().trim() == "${ProcessHandle.current().pid()}") f.delete() }
+        folder.listFiles()?.forEach { f -> if (f.readText().trim() == "${currentPid()}") f.delete() }
         if (id == null || !ProjectId.matches(id)) return
         folder.mkdirs()
-        folder.resolve(id).writeText("${ProcessHandle.current().pid()}\n")
+        folder.resolve(id).writeText("${currentPid()}\n")
     }
 
-    fun openElsewhere(id: String, data: File = android.content.Desk.dataDir): Boolean {
+    fun openElsewhere(id: String, data: File): Boolean {
         val file = dir(data).resolve(id).takeIf { it.isFile } ?: return false
         val pid = runCatching { file.readText().trim().toLong() }.getOrNull() ?: return false
-        if (pid == ProcessHandle.current().pid()) return false
-        val written = file.lastModified()
-        return ProcessHandle.of(pid).map { p -> p.isAlive && p.info().startInstant().map { it.toEpochMilli() <= written + 2000 }.orElse(true) }.orElse(false)
+        if (pid == currentPid()) return false
+        return processAlive(pid, file.lastModified())
     }
 }
 
-class McpProjects(val context: Context, val store: ProjectStore = ProjectStore(context), private val thumbnails: Boolean = true) {
+class McpProjects(
+    val context: Context,
+    val data: File = context.filesDir,
+    val store: ProjectStore = ProjectStore(context),
+    private val thumbnails: Boolean = true,
+) {
     private val history = HashMap<String, ArrayDeque<String>>()
     private val saved = HashMap<String, String>()
     private val engineLock = Any()
@@ -58,7 +55,7 @@ class McpProjects(val context: Context, val store: ProjectStore = ProjectStore(c
     fun scene(id: String): Scene = store.load(check(id)) ?: throw ToolError("The project could not be read. It may be damaged.")
 
     fun assertClosed(id: String) {
-        if (McpLocks.openElsewhere(id)) throw ToolError("This project is open in AbsentMotion. Close it first.")
+        if (McpLocks.openElsewhere(id, data)) throw ToolError("This project is open in AbsentMotion. Close it first.")
     }
 
     @Synchronized
@@ -89,6 +86,12 @@ class McpProjects(val context: Context, val store: ProjectStore = ProjectStore(c
         saved[id] = store.text(id).orEmpty()
         refreshPicture(id)
         return stack.size
+    }
+
+    @Synchronized
+    fun forget(id: String) {
+        history.remove(id)
+        saved.remove(id)
     }
 
     private fun refreshPicture(id: String) {

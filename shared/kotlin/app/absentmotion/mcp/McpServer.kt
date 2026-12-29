@@ -1,4 +1,4 @@
-package app.absentmotion.pc.mcp
+package app.absentmotion.mcp
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,7 +37,7 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
     private val sequence = Executors.newSingleThreadExecutor { Thread(it, "mcp-calls").apply { isDaemon = true } }
     private val slow = Executors.newCachedThreadPool { Thread(it, "mcp-slow").apply { isDaemon = true } }
     private val running = ConcurrentHashMap<Any, Call>()
-    private lateinit var out: OutputStream
+    @Volatile private var out: OutputStream? = null
 
     fun serve(input: InputStream, output: OutputStream) {
         out = output
@@ -66,32 +66,34 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
 
     private fun finish(buffer: ByteArrayOutputStream, overflow: Boolean): ByteArray {
         if (!overflow) return buffer.toByteArray().let { if (it.lastOrNull() == '\r'.code.toByte()) it.copyOf(it.size - 1) else it }
-        fail(JSONObject.NULL, -32600, "The message is longer than 4 MB.")
+        send(error(JSONObject.NULL, -32600, "The message is longer than 4 MB."))
         return ByteArray(0)
     }
 
     private fun send(message: JSONObject) {
+        val stream = out ?: return
         val bytes = (message.toString() + "\n").toByteArray(Charsets.UTF_8)
-        synchronized(this) { out.write(bytes); out.flush() }
+        synchronized(this) { stream.write(bytes); stream.flush() }
     }
 
-    private fun fail(id: Any, code: Int, text: String) =
-        send(JSONObject().put("jsonrpc", "2.0").put("id", id).put("error", JSONObject().put("code", code).put("message", text)))
+    private fun error(id: Any, code: Int, text: String) =
+        JSONObject().put("jsonrpc", "2.0").put("id", id).put("error", JSONObject().put("code", code).put("message", text))
 
-    private fun reply(id: Any, result: JSONObject) = send(JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result))
+    private fun result(id: Any, result: JSONObject) =
+        JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result)
 
     private fun handle(line: ByteArray) {
         val message = try {
             JSONObject(String(line, Charsets.UTF_8), JSONParserConfiguration().withStrictMode(true))
         } catch (e: Exception) {
-            return fail(JSONObject.NULL, if (line.firstOrNull() == '['.code.toByte()) -32600 else -32700, if (line.firstOrNull() == '['.code.toByte()) "Batches are not supported." else "The message is not valid JSON.")
+            return send(error(JSONObject.NULL, if (line.firstOrNull() == '['.code.toByte()) -32600 else -32700, if (line.firstOrNull() == '['.code.toByte()) "Batches are not supported." else "The message is not valid JSON."))
         }
         val method = message.opt("method") as? String
         val id = message.opt("id")
         val params = message.optJSONObject("params") ?: JSONObject()
-        if (id != null && id !is String && id !is Number) return fail(JSONObject.NULL, -32600, "The id must be a string or a number.")
+        if (id != null && id !is String && id !is Number) return send(error(JSONObject.NULL, -32600, "The id must be a string or a number."))
         if (method == null) {
-            if (id != null && !message.has("result") && !message.has("error")) fail(id, -32600, "The message has no method.")
+            if (id != null && !message.has("result") && !message.has("error")) send(error(id, -32600, "The message has no method."))
             return
         }
         if (id == null) {
@@ -99,13 +101,48 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
             return
         }
         when (method) {
-            "initialize" -> reply(id, initialize(params))
-            "ping" -> reply(id, JSONObject())
-            "tools/list" -> reply(id, JSONObject().put("tools", JSONArray(if (enabled()) tools.map(Tool::listed) else emptyList<JSONObject>())))
+            "initialize" -> send(result(id, initialize(params)))
+            "ping" -> send(result(id, JSONObject()))
+            "tools/list" -> send(result(id, toolList()))
             "tools/call" -> call(id, params)
-            else -> fail(id, -32601, "Unknown method: $method")
+            else -> send(error(id, -32601, "Unknown method: $method"))
         }
     }
+
+    /**
+     * Handles one JSON-RPC message synchronously and returns the reply, or null for a notification.
+     * Used by transports without a persistent stream (HTTP). Progress notifications go to [notify].
+     */
+    fun handleText(text: String, notify: (JSONObject) -> Unit = {}): JSONObject? {
+        val message = try {
+            JSONObject(text, JSONParserConfiguration().withStrictMode(true))
+        } catch (e: Exception) {
+            val batch = text.trimStart().startsWith("[")
+            return error(JSONObject.NULL, if (batch) -32600 else -32700, if (batch) "Batches are not supported." else "The message is not valid JSON.")
+        }
+        val method = message.opt("method") as? String
+        val id = message.opt("id")
+        val params = message.optJSONObject("params") ?: JSONObject()
+        if (id != null && id !is String && id !is Number) return error(JSONObject.NULL, -32600, "The id must be a string or a number.")
+        if (method == null) {
+            if (id != null && !message.has("result") && !message.has("error")) return error(id, -32600, "The message has no method.")
+            return null
+        }
+        if (id == null) {
+            if (method == "notifications/cancelled") params.opt("requestId")?.let { running[it]?.cancel() }
+            return null
+        }
+        return when (method) {
+            "initialize" -> result(id, initialize(params))
+            "ping" -> result(id, JSONObject())
+            "tools/list" -> result(id, toolList())
+            "tools/call" -> callSync(id, params, notify)
+            else -> error(id, -32601, "Unknown method: $method")
+        }
+    }
+
+    private fun toolList(): JSONObject =
+        JSONObject().put("tools", JSONArray(if (enabled()) tools.map(Tool::listed) else emptyList<JSONObject>()))
 
     private fun initialize(params: JSONObject): JSONObject {
         val asked = params.optString("protocolVersion")
@@ -116,21 +153,35 @@ class McpServer(private val tools: List<Tool>, private val enabled: () -> Boolea
     }
 
     private fun call(id: Any, params: JSONObject) {
-        val name = params.opt("name") as? String ?: return fail(id, -32602, "The tool name is missing.")
-        val arguments = if (params.has("arguments")) params.optJSONObject("arguments") ?: return fail(id, -32602, "The arguments must be an object.") else JSONObject()
+        val name = params.opt("name") as? String ?: return send(error(id, -32602, "The tool name is missing."))
+        val arguments = if (params.has("arguments")) params.optJSONObject("arguments") ?: return send(error(id, -32602, "The arguments must be an object.")) else JSONObject()
         val token = params.optJSONObject("_meta")?.opt("progressToken")
-        val tool = tools.firstOrNull { it.name == name } ?: return fail(id, -32602, "Unknown tool: $name")
+        val tool = tools.firstOrNull { it.name == name } ?: return send(error(id, -32602, "Unknown tool: $name"))
         val call = Call(id, token, ::send)
         running[id] = call
         (if (tool.slow) slow else sequence).execute {
             try {
                 if (!call.cancelled) {
                     val result = outcome(tool, arguments, call)
-                    if (!call.cancelled) reply(id, result)
+                    if (!call.cancelled) send(result(id, result))
                 }
             } finally {
                 running.remove(id)
             }
+        }
+    }
+
+    private fun callSync(id: Any, params: JSONObject, notify: (JSONObject) -> Unit): JSONObject {
+        val name = params.opt("name") as? String ?: return error(id, -32602, "The tool name is missing.")
+        val arguments = if (params.has("arguments")) params.optJSONObject("arguments") ?: return error(id, -32602, "The arguments must be an object.") else JSONObject()
+        val token = params.optJSONObject("_meta")?.opt("progressToken")
+        val tool = tools.firstOrNull { it.name == name } ?: return error(id, -32602, "Unknown tool: $name")
+        val call = Call(id, token, notify)
+        running[id] = call
+        return try {
+            result(id, outcome(tool, arguments, call))
+        } finally {
+            running.remove(id)
         }
     }
 

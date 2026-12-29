@@ -1,9 +1,9 @@
-package app.absentmotion.pc.mcp
+package app.absentmotion.mcp
 
-import android.net.Uri
+import app.absentmotion.platform.Uri
 import app.absentmotion.R
 import app.absentmotion.audio.audioDeclaration
-import app.absentmotion.desk.DeskFiles
+import app.absentmotion.library.MediaFiles
 import app.absentmotion.editor.audioLayer
 import app.absentmotion.editor.imageLayer
 import app.absentmotion.editor.keepCopy
@@ -134,6 +134,13 @@ class McpTools(private val p: McpProjects) {
             Tool("export_video", "Export the project as a video into the AbsentMotion export folder and return the path.", schema(listOf("project"), "project" to project(),
                 "name" to str("The file name without the ending.", max = 80), "resolution" to int("Short side in pixels, one of ${VideoResolutions.joinToString { "${it.shortSide}" }}.", 100, 4320),
                 "fps" to int("Frames per second, one of ${VideoFrameRates.joinToString()}.", 1, 120), "format" to str("The file type.", listOf("mp4", "mov", "webm"))), false, false, slow = true) { a, c -> export(a, c) },
+            Tool("set_project", "Change a project's title, size, frame rate, length or background colour.", schema(listOf("project"),
+                "project" to project(), "title" to str("The project name.", max = 120), "width" to int("Width in pixels.", 16, 8192), "height" to int("Height in pixels.", 16, 8192),
+                "fps" to int("Frames per second.", 1, 120), "duration" to num("Length in seconds.", 0.0, 3600.0), "background" to colour("The background colour.")), false, false) { a, _ -> editProject(a) },
+            Tool("delete_project", "Delete a project from AbsentMotion. It can be restored from the deleted projects list.", schema(listOf("project"), "project" to project()), false, true) { a, _ -> deleteProject(a) },
+            Tool("list_shapes", "List the shapes that add_layer can use.", schema(emptyList(), "search" to str("Words to find in a shape name.", max = 60)), true, false) { a, _ -> shapes(a) },
+            Tool("list_markers", "List the timeline markers of a project.", schema(listOf("project"), "project" to project()), true, false) { a, _ -> markers(a) },
+            Tool("delete_marker", "Remove a timeline marker at a time.", schema(listOf("project", "time"), "project" to project(), "time" to ms("The marker time in milliseconds.")), false, true) { a, _ -> removeMarker(a) },
         )
     }
 
@@ -218,7 +225,7 @@ class McpTools(private val p: McpProjects) {
         val file = File(path).takeIf { it.isAbsolute }?.let { runCatching { it.canonicalFile }.getOrNull() } ?: throw ToolError("Give the full path of the file.")
         if (!file.isFile) throw ToolError("There is no file at that path.")
         val ext = file.extension.lowercase()
-        val allowed = when (kind) { "image" -> setOf("png", "jpg", "jpeg", "webp", "bmp"); "video" -> DeskFiles.videoExtensions; else -> DeskFiles.soundExtensions }
+        val allowed = when (kind) { "image" -> setOf("png", "jpg", "jpeg", "webp", "bmp"); "video" -> MediaFiles.videos.keys; else -> MediaFiles.sounds.keys }
         if (ext !in allowed) throw ToolError("A .$ext file cannot be added as $kind. Use one of: ${allowed.sorted().joinToString()}.")
         if (file.length() > (if (kind == "image") 256L shl 20 else 8L shl 30)) throw ToolError("That file is too big.")
         val uri = Uri.fromFile(file)
@@ -571,6 +578,54 @@ class McpTools(private val p: McpProjects) {
             throw ToolError("The export failed: ${e.message}")
         }
         return text(JSONObject().put("path", result.uris.firstOrNull()?.toFile()?.absolutePath ?: result.where))
+    }
+
+    private fun editProject(a: JSONObject): JSONArray {
+        val id = a.getString("project")
+        p.edit(id) { scene ->
+            var next = scene
+            a.string("title")?.let { next = next.withTitle(it.ifBlank { "Project" }) }
+            if (a.has("width") || a.has("height") || a.has("fps") || a.has("background")) {
+                next = next.withSettings(a.int("width") ?: next.width, a.int("height") ?: next.height, a.int("fps") ?: next.fps, a.string("background")?.let(::argb) ?: next.bgColor)
+            }
+            a.double("duration")?.let { next = Scene(next.node.with("totalTime", "${(it * 1000).roundToInt()}")) }
+            next
+        }
+        return text(JSONObject().put("ok", true))
+    }
+
+    private fun deleteProject(a: JSONObject): JSONArray {
+        val id = a.getString("project")
+        p.check(id)
+        p.assertClosed(id)
+        p.store.delete(id)
+        p.forget(id)
+        return text(JSONObject().put("ok", true))
+    }
+
+    private fun shapes(a: JSONObject): JSONArray {
+        ShapeCatalog.load(p.context)
+        val search = a.string("search")?.lowercase()
+        return text(JSONArray(ShapeCatalog.all.filter { shape ->
+            search == null || shape.name.lowercase().contains(search) || shape.id.lowercase().contains(search)
+        }.map {
+            JSONObject().put("name", it.name).put("id", it.id).put("description", AppText.get(it.title))
+        }))
+    }
+
+    private fun markers(a: JSONObject): JSONArray {
+        val scene = p.scene(a.getString("project"))
+        return text(JSONArray(scene.bookmarkMarks.map { JSONObject().put("time", it.t).put("name", it.name).also { o -> it.colour?.let { c -> o.put("color", c) } } }))
+    }
+
+    private fun removeMarker(a: JSONObject): JSONArray {
+        var removed = false
+        p.edit(a.getString("project")) { scene ->
+            val t = scene.frameStart(scene.frameAt(a.getInt("time")))
+            scene.withBookmarkRemoved(t).also { removed = it.node !== scene.node }
+        }
+        if (!removed) throw ToolError("There is no marker at that time.")
+        return text(JSONObject().put("ok", true))
     }
 
     private companion object {

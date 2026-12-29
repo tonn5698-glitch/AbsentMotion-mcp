@@ -428,6 +428,14 @@ fun encodeFrames(context: android.content.Context, out: java.io.File, width: Int
     }
 }
 
+fun currentPid(): Long = android.os.Process.myPid().toLong()
+
+fun processAlive(pid: Long, written: Long): Boolean = pid == currentPid()
+
+fun startMcpHost(context: Context) {}
+
+fun stopMcpHost(context: Context) {}
+
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 fun <T> withAutoReleasePool(block: () -> T): T = kotlinx.cinterop.autoreleasepool { block() }
 

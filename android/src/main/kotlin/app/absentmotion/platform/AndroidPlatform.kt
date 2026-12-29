@@ -998,3 +998,16 @@ internal fun encodeFrames(context: android.content.Context, out: java.io.File, w
     }
     return true
 }
+
+fun currentPid(): Long = android.os.Process.myPid().toLong()
+
+fun processAlive(pid: Long, written: Long): Boolean = runCatching { java.io.File("/proc/$pid").exists() }.getOrDefault(false)
+
+fun startMcpHost(context: Context) {
+    runCatching { context.startForegroundService(android.content.Intent(context, app.absentmotion.mcp.McpService::class.java)) }
+        .onFailure { android.util.Log.w("AMMcp", "cannot start the MCP service", it) }
+}
+
+fun stopMcpHost(context: Context) {
+    runCatching { context.stopService(android.content.Intent(context, app.absentmotion.mcp.McpService::class.java)) }
+}
