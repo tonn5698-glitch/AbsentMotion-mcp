@@ -107,8 +107,8 @@ jobs:
         with:
           path: |
             ${{ inputs.subdir || '.' }}/android/.gradle
-            ${{ inputs.subdir || '.' }}/android/build
-          key: build-foss-${{ github.sha }}
+            ${{ inputs.subdir || '.' }}/android/build/intermediates
+          key: build-foss-${{ hashFiles('shared/cpp/**', 'android/src/**', 'android/build.gradle.kts', 'tools/build_skia.sh') }}
           restore-keys: |
             build-foss-
       - name: Build the foss APK
@@ -207,8 +207,8 @@ jobs:
         with:
           path: |
             ${{ inputs.subdir || '.' }}/android/.gradle
-            ${{ inputs.subdir || '.' }}/android/build
-          key: build-compat-${{ github.sha }}
+            ${{ inputs.subdir || '.' }}/android/build/intermediates
+          key: build-compat-${{ hashFiles('shared/cpp/**', 'android/src/**', 'android/build.gradle.kts', 'tools/build_skia.sh') }}
           restore-keys: |
             build-compat-
       - name: Build the compat APKs
@@ -309,8 +309,8 @@ jobs:
         with:
           path: |
             ${{ inputs.subdir || '.' }}/android/.gradle
-            ${{ inputs.subdir || '.' }}/android/build
-          key: build-x64-${{ github.sha }}
+            ${{ inputs.subdir || '.' }}/android/build/intermediates
+          key: build-x64-${{ hashFiles('shared/cpp/**', 'android/src/**', 'android/build.gradle.kts', 'tools/build_skia.sh') }}
           restore-keys: |
             build-x64-
       - name: Build the x86_64 APKs
