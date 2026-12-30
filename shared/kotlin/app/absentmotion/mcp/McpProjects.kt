@@ -38,6 +38,7 @@ class McpProjects(
     private val thumbnails: Boolean = true,
 ) {
     private val history = HashMap<String, ArrayDeque<String>>()
+    private val redoStack = HashMap<String, ArrayDeque<String>>()
     private val saved = HashMap<String, String>()
     private val engineLock = Any()
     private var engineNow: EngineThread? = null
@@ -71,6 +72,7 @@ class McpProjects(
         stack.addLast(before)
         while (stack.size > MAX_HISTORY || stack.sumOf { it.length.toLong() } > MAX_HISTORY_CHARS && stack.size > 1) stack.removeFirst()
         saved[id] = store.text(id).orEmpty()
+        redoStack[id]?.clear()
         refreshPicture(id)
         return next
     }
@@ -82,7 +84,21 @@ class McpProjects(
         val stack = history[id]
         if (stack != null && saved[id] != null && saved[id] != store.text(id)) stack.clear()
         val previous = stack?.removeLastOrNull() ?: throw ToolError("There is nothing to undo in this project.")
+        redoStack.getOrPut(id) { ArrayDeque() }.addLast(store.text(id).orEmpty())
         store.save(id, previous)
+        saved[id] = store.text(id).orEmpty()
+        refreshPicture(id)
+        return stack.size
+    }
+
+    @Synchronized
+    fun redo(id: String): Int {
+        check(id)
+        assertClosed(id)
+        val stack = redoStack[id]
+        val next = stack?.removeLastOrNull() ?: throw ToolError("There is nothing to redo in this project.")
+        history.getOrPut(id) { ArrayDeque() }.addLast(store.text(id).orEmpty())
+        store.save(id, next)
         saved[id] = store.text(id).orEmpty()
         refreshPicture(id)
         return stack.size
@@ -91,6 +107,7 @@ class McpProjects(
     @Synchronized
     fun forget(id: String) {
         history.remove(id)
+        redoStack.remove(id)
         saved.remove(id)
     }
 

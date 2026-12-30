@@ -96,10 +96,10 @@ class McpTools(private val p: McpProjects) {
                 "title" to str("The project name.", max = 120), "width" to int("Width in pixels.", 16, 8192), "height" to int("Height in pixels.", 16, 8192),
                 "fps" to int("Frames per second.", 1, 120), "duration" to num("Starting length in seconds.", 0.0, 3600.0), "background" to colour("The background colour.")), false, false) { a, _ -> create(a) },
             Tool("get_layer", "Show everything about one layer: its properties, keyframes and effects.", schema(listOf("project", "layer"), "project" to project(), "layer" to layerId()), true, false) { a, _ -> describe(a) },
-            Tool("add_layer", "Add a layer. Pictures, videos and sounds are copied from the file path into the project.", schema(listOf("project", "kind"),
+            Tool("add_layer", "Add a layer. Pictures, videos and sounds are copied from the file path, or downloaded from a URL, into the project.", schema(listOf("project", "kind"),
                 "project" to project(), "kind" to str("What to add.", listOf("text", "shape", "image", "video", "audio", "null")),
                 "name" to str("The layer name.", max = 120), "text" to str("The words, for a text layer.", max = 20000), "shape" to str("A shape name from the app, for example Circle, Rectangle, Star or Heart.", max = 60),
-                "path" to str("The full path of the file, for image, video and audio.", max = 1000), "start" to ms("Start in milliseconds. Default 0."),
+                "path" to str("The full path of the file, for image, video and audio.", max = 1000), "url" to str("The http or https address of the file, for image, video and audio.", max = 2000), "start" to ms("Start in milliseconds. Default 0."),
                 "end" to ms("End in milliseconds. Not used for video and audio."), "position" to pair("Centre as x and y in project pixels."),
                 "size" to pair("Width and height in pixels, for shapes and pictures."), "color" to colour("The fill colour."), "font_size" to num("Text size in pixels.", 1.0, 5000.0),
                 "count" to int("How many copies to add, up to 500. Not for image, video and audio.", 1, 500)), false, false) { a, _ -> add(a) },
@@ -107,14 +107,16 @@ class McpTools(private val p: McpProjects) {
                 "project" to project(), "layer" to layerId(), "name" to str("The layer name.", max = 120), "start" to ms("Start in milliseconds."), "end" to ms("End in milliseconds."),
                 "position" to pair("Centre as x and y in project pixels."), "scale" to field(listOf("number", "array"), "Scale, 1 is 100 percent. One number or x and y.").put("minimum", -1000).put("maximum", 1000).put("items", JSONObject().put("type", "number").put("minimum", -1000).put("maximum", 1000)).put("minItems", 1).put("maxItems", 2),
                 "rotation" to num("Rotation in degrees."), "opacity" to num("Opacity from 0 to 1.", 0.0, 1.0), "text" to str("The words, for a text layer.", max = 20000), "color" to colour("The fill colour."),
+                "pivot" to pair("Pivot point as x and y in project pixels."), "skew" to pair("Skew as x and y in degrees."), "tilt" to pair("3D tilt as x and y in degrees."),
+                "font" to str("Font for a text layer, as in get_layer.", max = 200), "font_size" to num("Text size in pixels.", 1.0, 5000.0),
                 "hidden" to flag("Hide or show the layer."), "parent" to int("The layer id of the parent, or 0 for none.", 0, Long.MAX_VALUE / 2), "order" to int("Place in the stack. 0 is the bottom.", 0, 100_000)), false, false) { a, _ -> change(a) },
             Tool("delete_layer", "Delete a layer. Its children keep their place on screen. Use undo to bring it back.", schema(listOf("project", "layer"), "project" to project(), "layer" to layerId()), false, true) { a, _ -> delete(a) },
             Tool("duplicate_layer", "Copy a layer and put the copy above it.", schema(listOf("project", "layer"), "project" to project(), "layer" to layerId()), false, false) { a, _ -> duplicate(a) },
             Tool("split_layer", "Cut a layer in two at a time.", schema(listOf("project", "layer", "time"), "project" to project(), "layer" to layerId(), "time" to ms("The cut in milliseconds.")), false, false) { a, _ -> split(a) },
-            Tool("set_keyframe", "Set a value at a time and make it a keyframe. Properties are position, scale, rotation, opacity, color, or effect:<effect number>:<setting> such as effect:0:radius.", schema(listOf("project", "layer", "property", "time", "value"),
+            Tool("set_keyframe", "Set a value at a time and make it a keyframe. Properties are position, scale, rotation, opacity, color, pivot, skew, tilt, a shape property name such as size, or effect:<effect number>:<setting> such as effect:0:radius.", schema(listOf("project", "layer", "property", "time", "value"),
                 "project" to project(), "layer" to layerId(), "property" to str("The property.", max = 100), "time" to ms("The time in milliseconds."),
                 "value" to field(listOf("number", "string", "boolean", "array"), "The value. Numbers, [x, y], a colour text, true or false, depending on the property.").put("items", JSONObject().put("type", "number").put("minimum", -1e9).put("maximum", 1e9)).put("minItems", 1).put("maxItems", 3),
-                "easing" to str("How the move into this keyframe runs.", listOf("linear", "ease_in", "ease_out", "ease_in_out", "bounce", "elastic", "step"))), false, false) { a, _ -> keyframe(a) },
+                "easing" to str("How the move into this keyframe runs: linear, ease_in, ease_out, ease_in_out, bounce, elastic, step, or a cubicBezier string like \"cubicBezier 0.42 0 0.58 1\".", max = 120)), false, false) { a, _ -> keyframe(a) },
             Tool("delete_keyframes", "Remove the keyframes of one property, or of every property of the layer. The value at the layer start stays.", schema(listOf("project", "layer"),
                 "project" to project(), "layer" to layerId(), "property" to str("The property, as in set_keyframe. Leave out to remove all.", max = 100)), false, true) { a, _ -> unkey(a) },
             Tool("list_effects", "Find effects by words or by category.", schema(emptyList(),
@@ -141,6 +143,9 @@ class McpTools(private val p: McpProjects) {
             Tool("list_shapes", "List the shapes that add_layer can use.", schema(emptyList(), "search" to str("Words to find in a shape name.", max = 60)), true, false) { a, _ -> shapes(a) },
             Tool("list_markers", "List the timeline markers of a project.", schema(listOf("project"), "project" to project()), true, false) { a, _ -> markers(a) },
             Tool("delete_marker", "Remove a timeline marker at a time.", schema(listOf("project", "time"), "project" to project(), "time" to ms("The marker time in milliseconds.")), false, true) { a, _ -> removeMarker(a) },
+            Tool("redo", "Redo the last change this server undid on a project.", schema(listOf("project"), "project" to project()), false, true) { a, _ -> redo(a) },
+            Tool("list_fonts", "List the fonts a text layer can use, with the font value for set_layer.", schema(emptyList(), "search" to str("Words to find in a font name.", max = 60)), true, false) { a, _ -> fonts(a) },
+            Tool("list_media", "List the pictures, videos and sounds already inside a project.", schema(listOf("project"), "project" to project()), true, false) { a, _ -> media(a) },
         )
     }
 
@@ -236,6 +241,40 @@ class McpTools(private val p: McpProjects) {
         return kept
     }
 
+    private fun downloadMedia(kind: String, urlText: String): String {
+        val url = runCatching { java.net.URL(urlText) }.getOrNull()?.takeIf { it.protocol in setOf("http", "https") } ?: throw ToolError("Give an http or https URL.")
+        val ext = url.path.substringAfterLast('/', "").substringAfterLast('.', "").lowercase()
+        val allowed = when (kind) { "image" -> setOf("png", "jpg", "jpeg", "webp", "bmp"); "video" -> MediaFiles.videos.keys; else -> MediaFiles.sounds.keys }
+        if (ext !in allowed) throw ToolError("A .$ext file cannot be added as $kind. Use one of: ${allowed.sorted().joinToString()}.")
+        val file = File.createTempFile("mcp-url-", ".$ext", p.context.cacheDir)
+        val conn = (url.openConnection() as? java.net.HttpURLConnection) ?: throw ToolError("The URL could not be opened.")
+        try {
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 30_000
+            conn.readTimeout = 300_000
+            conn.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    var total = 0L
+                    val buffer = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        if (total > (512L shl 20)) throw ToolError("That download is too big.")
+                        out.write(buffer, 0, n)
+                    }
+                }
+            }
+        } catch (e: ToolError) {
+            file.delete(); throw e
+        } catch (e: Exception) {
+            file.delete(); throw ToolError("The download failed: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            conn.disconnect()
+        }
+        return file.absolutePath
+    }
+
     private fun add(a: JSONObject): JSONArray {
         val id = a.getString("project")
         val kind = a.getString("kind")
@@ -252,7 +291,7 @@ class McpTools(private val p: McpProjects) {
         val centre = a.pairAt("position") ?: (before.width / 2f to before.height / 2f)
         val size = a.pairAt("size")
         val fillColor = a.string("color")?.let(::argb)
-        val media = if (kind in setOf("image", "video", "audio")) importMedia(id, kind, a.string("path") ?: throw ToolError("path is needed for $kind layers.")) else null
+        val media = if (kind in setOf("image", "video", "audio")) importMedia(id, kind, a.string("path") ?: a.string("url")?.let { downloadMedia(kind, it) } ?: throw ToolError("path or url is needed for $kind layers.")) else null
         fun label(i: Int, base: String) = a.string("name")?.let { if (count > 1) "$it ${i + 1}" else it } ?: if (count > 1) "$base ${i + 1}" else base
         fun timed(layer: Layer) = layer.copy(node = layer.node.with("startTime", "${before.frameStart(frame)}").with("endTime", "$end"))
         val layers = (0 until count).map { i ->
@@ -318,6 +357,11 @@ class McpTools(private val p: McpProjects) {
                 }
                 a.double("rotation")?.let { still(l, PropRef.Rotation, "rotation"); l = l.withRotation(it.toFloat()) }
                 a.double("opacity")?.let { still(l, PropRef.Opacity, "opacity"); l = l.withTransform("opacity", it.toFloat()) }
+                a.pairAt("pivot")?.let { still(l, PropRef.Pivot, "pivot"); val z = l.element(PropRef.Pivot)?.get("value")?.split(',')?.getOrNull(2)?.toFloatOrNull() ?: 0f; l = l.withTransform("pivot", it.first, it.second, z) }
+                a.pairAt("skew")?.let { still(l, PropRef.Skew, "skew"); l = l.withSkew(it.first, it.second) }
+                a.pairAt("tilt")?.let { still(l, PropRef.Tilt, "tilt"); l = l.withTilt(it.first, it.second) }
+                a.string("font")?.let { if (l.kind != "text") throw ToolError("Only text layers have a font."); l = l.copy(node = l.node.with("font", it)) }
+                a.double("font_size")?.let { if (l.kind != "text") throw ToolError("Only text layers have a font size."); l = l.copy(node = l.node.with("size", formatFloats(floatArrayOf(it.toFloat())))) }
                 a.string("text")?.let { if (l.kind != "text") throw ToolError("Only text layers have text."); l = l.withContent(it) }
                 a.string("color")?.let {
                     if (l.kind != "text" && l.kind != "shape") throw ToolError("This layer has no fill colour.")
@@ -377,9 +421,13 @@ class McpTools(private val p: McpProjects) {
         "scale" -> PropRef.Scale
         "rotation" -> PropRef.Rotation
         "opacity" -> PropRef.Opacity
+        "pivot" -> PropRef.Pivot
+        "skew" -> PropRef.Skew
+        "tilt" -> PropRef.Tilt
         "color" -> PropRef.FillColor
         else -> Regex("effect:(\\d{1,5}):([A-Za-z0-9_.-]{1,60})").matchEntire(name)?.let { PropRef.effect(it.groupValues[1].toInt(), it.groupValues[2]) }
-            ?: throw ToolError("Unknown property $name. Use position, scale, rotation, opacity, color or effect:<number>:<setting>.")
+            ?: if (Regex("[A-Za-z0-9_.-]{1,60}").matches(name)) PropRef.shape(name)
+            else throw ToolError("Unknown property $name. Use position, scale, rotation, opacity, color, pivot, skew, tilt, a shape property name, or effect:<number>:<setting>.")
     }
 
     private fun keyValue(layer: Layer, ref: PropRef, value: Any): Pair<String, String> {
@@ -394,12 +442,24 @@ class McpTools(private val p: McpProjects) {
                 val param = catalog.find(effect["id"].orEmpty())?.params?.firstOrNull { it.id == ref.name } ?: throw ToolError("This effect has no setting called ${ref.name}.")
                 effect.effectProperty(ref.name)?.get("value").orEmpty() to convert(param, value)
             }
-            else -> when (ref.name) {
-                "location" -> "0,0,0" to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] }, layer.location.getOrElse(2) { 0f })) }
-                "scale" -> "1,1" to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] })) }
-                "rotation" -> "0" to formatFloats(floatArrayOf(-numbers(1)[0]))
-                "opacity" -> "1" to formatFloats(floatArrayOf(numbers(1)[0].coerceIn(0f, 1f)))
-                else -> "#ffffffff" to formatColor(argb(value as? String ?: throw ToolError("The value must be a colour like #ff8800.")))
+            else -> when (ref.kind) {
+                PropRef.Kind.Child -> "#ffffffff" to formatColor(argb(value as? String ?: throw ToolError("The value must be a colour like #ff8800.")))
+                PropRef.Kind.Property -> {
+                    val el = layer.element(ref) ?: throw ToolError("This layer has no property called ${ref.name}. Its properties: ${layer.node.children.filter { it.name == "property" }.map { it["name"].orEmpty() }.joinToString(", ")}.")
+                    val current = el.get("value").orEmpty()
+                    if (value is String) current to value
+                    else current to formatFloats(numbers(current.split(',').size).toFloatArray())
+                }
+                else -> when (ref.name) {
+                    "location" -> "0,0,0" to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] }, layer.location.getOrElse(2) { 0f })) }
+                    "scale" -> "1,1" to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] })) }
+                    "rotation" -> "0" to formatFloats(floatArrayOf(-numbers(1)[0]))
+                    "opacity" -> "1" to formatFloats(floatArrayOf(numbers(1)[0].coerceIn(0f, 1f)))
+                    "pivot" -> (layer.element(ref)?.get("value") ?: "0,0,0") to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] }, layer.element(ref)?.get("value")?.split(',')?.getOrNull(2)?.toFloatOrNull() ?: 0f)) }
+                    "skew" -> (layer.element(ref)?.get("value") ?: "0,0") to numbers(2).let { n -> formatFloats(floatArrayOf(Math.toRadians(n[0].toDouble()).toFloat(), Math.toRadians(n.getOrElse(1) { n[0] }.toDouble()).toFloat())) }
+                    "tilt" -> (layer.element(ref)?.get("value") ?: "0,0") to numbers(2).let { n -> formatFloats(floatArrayOf(n[0], n.getOrElse(1) { n[0] })) }
+                    else -> (layer.element(ref)?.get("value") ?: "0") to formatFloats(numbers((layer.element(ref)?.get("value") ?: "0").split(',').size).toFloatArray())
+                }
             }
         }
     }
@@ -411,7 +471,7 @@ class McpTools(private val p: McpProjects) {
         "bounce" -> EasingCatalog.families[1][0].easing
         "elastic" -> EasingCatalog.families[1][1].easing
         "step" -> EasingCatalog.families[2][0].easing
-        else -> Easing.Linear
+        else -> Easing.parse(name)
     }
 
     private fun keyframe(a: JSONObject): JSONArray {
@@ -549,6 +609,30 @@ class McpTools(private val p: McpProjects) {
     }
 
     private fun undo(a: JSONObject): JSONArray = text(JSONObject().put("left", p.undo(a.getString("project"))))
+
+    private fun redo(a: JSONObject): JSONArray = text(JSONObject().put("left", p.redo(a.getString("project"))))
+
+    private fun fonts(a: JSONObject): JSONArray {
+        val search = a.string("search")?.lowercase()
+        val bundled = p.context.assets.list("fonts").orEmpty().sorted().mapNotNull { folder ->
+            if (search != null && !folder.lowercase().contains(search)) null
+            else if (p.context.assets.list("fonts/$folder").orEmpty().any { it.endsWith(".ttf") })
+                JSONObject().put("name", folder).put("font", "googlefonts?name=$folder&weight=400").put("source", "bundled")
+            else null
+        }
+        val imported = File(p.context.filesDir, "fonts/imported").listFiles()?.filter { it.isFile }?.sortedBy { it.name }
+            ?.filter { search == null || it.name.lowercase().contains(search) }
+            ?.map { JSONObject().put("name", it.name).put("source", "imported") }.orEmpty()
+        return text(JSONArray(bundled + imported))
+    }
+
+    private fun media(a: JSONObject): JSONArray {
+        val scene = p.scene(a.getString("project"))
+        return text(JSONArray(scene.media.map { m ->
+            JSONObject().put("uri", m.uri).put("title", m.title).put("type", m.type).put("width", m.width).put("height", m.height)
+                .put("duration", m.duration).put("size", m.size).put("missing", scene.isMissing(m.uri))
+        }))
+    }
 
     private fun marker(a: JSONObject): JSONArray {
         var added = false

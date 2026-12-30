@@ -68,7 +68,7 @@ class McpServerTest {
         val names = List(list.length()) { list.getJSONObject(it).getString("name") }
         assertEquals(listOf("list_projects", "get_project", "create_project", "get_layer", "add_layer", "set_layer", "delete_layer", "duplicate_layer", "split_layer", "set_keyframe", "delete_keyframes",
             "list_effects", "describe_effect", "add_effect", "set_effect", "remove_effect", "render_frame", "undo", "add_marker", "export_video",
-            "set_project", "delete_project", "list_shapes", "list_markers", "delete_marker"), names)
+            "set_project", "delete_project", "list_shapes", "list_markers", "delete_marker", "redo", "list_fonts", "list_media"), names)
         for (i in 0 until list.length()) {
             val tool = list.getJSONObject(i)
             assertEquals(false, tool.getJSONObject("inputSchema").getBoolean("additionalProperties"))
@@ -184,6 +184,34 @@ class McpServerTest {
         c.close()
     }
 
+    @Test fun pivotFontCubicEasingSkewRedoAndLookupsWork() {
+        val c = client()
+        val id = c.data("create_project", JSONObject().put("title", "Expand").put("width", 400).put("height", 400).put("fps", 30)).getString("id")
+        val shape = c.data("add_layer", JSONObject().put("project", id).put("kind", "shape").put("shape", "Rectangle").put("size", JSONArray(listOf(100, 100))).put("end", 4000)).getJSONArray("layers").getLong(0)
+        c.data("set_layer", JSONObject().put("project", id).put("layer", shape).put("pivot", JSONArray(listOf(10, 20))))
+        val pivot = c.data("get_layer", JSONObject().put("project", id).put("layer", shape)).getJSONObject("transform").getJSONObject("pivot").getJSONArray("value")
+        assertEquals(10.0, pivot.getDouble(0), 0.001)
+        assertEquals(20.0, pivot.getDouble(1), 0.001)
+        c.data("set_keyframe", JSONObject().put("project", id).put("layer", shape).put("property", "rotation").put("time", 1000).put("value", 45).put("easing", "cubicBezier 0.42 0 0.58 1"))
+        val rot = c.data("get_layer", JSONObject().put("project", id).put("layer", shape)).getJSONObject("transform").getJSONObject("rotation").getJSONArray("keyframes")
+        assertTrue(rot.getJSONObject(0).getString("easing").startsWith("cubicBezier"))
+        c.data("set_keyframe", JSONObject().put("project", id).put("layer", shape).put("property", "skew").put("time", 0).put("value", JSONArray(listOf(15, 0))))
+        val skew = c.data("get_layer", JSONObject().put("project", id).put("layer", shape)).getJSONObject("transform").getJSONObject("skew").getJSONArray("keyframes")
+        assertEquals(0.2618, skew.getJSONObject(0).getJSONArray("value").getDouble(0), 0.001)
+        val text = c.data("add_layer", JSONObject().put("project", id).put("kind", "text").put("text", "Hi").put("end", 4000)).getJSONArray("layers").getLong(0)
+        c.data("set_layer", JSONObject().put("project", id).put("layer", text).put("font", "googlefonts?name=Roboto&weight=700").put("font_size", 42))
+        val info = c.data("get_layer", JSONObject().put("project", id).put("layer", text))
+        assertEquals("googlefonts?name=Roboto&weight=700", info.getString("font"))
+        assertEquals(42.0, info.getDouble("font_size"), 0.001)
+        assertTrue(c.array("list_fonts").length() > 0)
+        assertEquals(0, c.array("list_media", JSONObject().put("project", id)).length())
+        c.data("undo", JSONObject().put("project", id))
+        assertEquals(72.0, c.data("get_layer", JSONObject().put("project", id).put("layer", text)).getDouble("font_size"), 0.001)
+        c.data("redo", JSONObject().put("project", id))
+        assertEquals(42.0, c.data("get_layer", JSONObject().put("project", id).put("layer", text)).getDouble("font_size"), 0.001)
+        c.close()
+    }
+
     @Test fun aPathThatDoesNotExistOrIsNotAllowedIsRefused() {
         val c = client()
         val id = c.data("create_project", JSONObject().put("title", "Media").put("width", 400).put("height", 400).put("fps", 30)).getString("id")
@@ -236,7 +264,7 @@ class McpServerTest {
         assertEquals(0, process.exitValue())
         assertEquals(3, out.size)
         out.forEach { assertEquals("2.0", JSONObject(it).getString("jsonrpc")) }
-        assertEquals(25, JSONObject(out[1]).getJSONObject("result").getJSONArray("tools").length())
+        assertEquals(28, JSONObject(out[1]).getJSONObject("result").getJSONArray("tools").length())
         assertFalse(folder.resolve("err.txt").readText().contains("HeadlessException"))
     }
 
