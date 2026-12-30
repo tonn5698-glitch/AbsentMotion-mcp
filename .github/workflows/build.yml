@@ -10,6 +10,10 @@ on:
         description: Only run the verify job, keep going after failures and repeat the compat unit tests
         type: boolean
         default: false
+      debug_arm64:
+        description: Build only the ARM64 foss debug APK and skip the other jobs
+        type: boolean
+        default: false
       verify_ref:
         description: Branch, tag or commit for the verify job to check out (empty means the workflow ref)
         default: ''
@@ -60,18 +64,20 @@ jobs:
       - name: Build Skia
         run: tools/build_skia.sh
       - name: Build the foss APK
-        run: ./gradlew :app:assembleFossRelease --no-daemon
+        run: ./gradlew :app:${{ inputs.debug_arm64 && 'assembleFossDebug' || 'assembleFossRelease' }} --no-daemon
       - name: Check unsigned APK packaging
+        if: ${{ !inputs.debug_arm64 }}
         run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: foss-apk
-          path: ${{ inputs.subdir || '.' }}/android/build/outputs/apk/foss/release/*.apk
+          name: ${{ inputs.debug_arm64 && 'foss-debug-apk' || 'foss-apk' }}
+          path: ${{ inputs.subdir || '.' }}/android/build/outputs/apk/foss/${{ inputs.debug_arm64 && 'debug' || 'release' }}/*.apk
       - name: Check the lowest Android version the native libraries need
+        if: ${{ !inputs.debug_arm64 }}
         run: python3 tools/api_floor.py android/build/outputs/apk/foss/release/*.apk
 
   compat-apk:
-    if: ${{ !inputs.diagnostic }}
+    if: ${{ !inputs.diagnostic && !inputs.debug_arm64 }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     container: debian:trixie
@@ -125,7 +131,7 @@ jobs:
           python3 tools/api_floor.py --abi armeabi-v7a --min 26 android/build/outputs/apk/compat32/release/*.apk
 
   x86_64-apk:
-    if: ${{ !inputs.diagnostic }}
+    if: ${{ !inputs.diagnostic && !inputs.debug_arm64 }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     container: debian:trixie
@@ -181,6 +187,7 @@ jobs:
           python3 tools/api_floor.py --abi x86_64 --min 26 android/build/outputs/apk/compat/release/*.apk
 
   verify:
+    if: ${{ !inputs.debug_arm64 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container: debian:trixie
