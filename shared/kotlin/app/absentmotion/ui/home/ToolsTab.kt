@@ -294,6 +294,11 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
         }
         Spacer(Modifier.height(16.dp))
         AddedToolsSection { userOpen = it }
+        if (!PlatformFeatures.desktop) {
+            Spacer(Modifier.height(20.dp))
+            SectionTitle(stringResource(R.string.desk_mcp_switch))
+            McpMobileRows(settings)
+        }
         Spacer(Modifier.height(28.dp))
         ToolsFooter()
         if (asking) AppDialog(
