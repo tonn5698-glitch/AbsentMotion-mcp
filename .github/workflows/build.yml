@@ -14,6 +14,10 @@ on:
         description: Build only the ARM64 foss debug APK and skip the other jobs
         type: boolean
         default: false
+      compat_debug:
+        description: Build only the ARM64 compat debug APK as a side-by-side test app and skip the other jobs
+        type: boolean
+        default: false
       verify_ref:
         description: Branch, tag or commit for the verify job to check out (empty means the workflow ref)
         default: ''
@@ -27,7 +31,7 @@ on:
 
 jobs:
   foss-apk:
-    if: ${{ !inputs.diagnostic }}
+    if: ${{ !inputs.diagnostic && !inputs.compat_debug }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     container: debian:trixie
@@ -201,7 +205,7 @@ jobs:
       - name: Build Skia for Android 8
         run: |
           tools/build_skia.sh compat
-          tools/build_skia.sh compat32
+          ${{ !inputs.compat_debug && 'tools/build_skia.sh compat32' || '' }}
       - name: Restore build cache
         uses: actions/cache@v4
         with:
@@ -212,22 +216,24 @@ jobs:
           restore-keys: |
             build-compat-
       - name: Build the compat APKs
-        run: ./gradlew :app:assembleCompatRelease :app:assembleCompat32Release --no-daemon
+        run: ${{ inputs.compat_debug && './gradlew :app:assembleCompatDebug -PamTest=true --no-daemon' || './gradlew :app:assembleCompatRelease :app:assembleCompat32Release --no-daemon' }}
       - name: Check unsigned APK packaging
+        if: ${{ !inputs.compat_debug }}
         run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/compat/release/*.apk android/build/outputs/apk/compat32/release/*.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: compat-apk
+          name: ${{ inputs.compat_debug && 'compat-debug-apk' || 'compat-apk' }}
           path: |
-            ${{ inputs.subdir || '.' }}/android/build/outputs/apk/compat/release/*.apk
+            ${{ inputs.subdir || '.' }}/android/build/outputs/apk/compat/${{ inputs.compat_debug && 'debug' || 'release' }}/*.apk
             ${{ inputs.subdir || '.' }}/android/build/outputs/apk/compat32/release/*.apk
       - name: Check that the native libraries load on Android 8
+        if: ${{ !inputs.compat_debug }}
         run: |
           python3 tools/api_floor.py --min 26 android/build/outputs/apk/compat/release/*.apk
           python3 tools/api_floor.py --abi armeabi-v7a --min 26 android/build/outputs/apk/compat32/release/*.apk
 
   x86_64-apk:
-    if: ${{ !inputs.diagnostic && !inputs.debug_arm64 }}
+    if: ${{ !inputs.diagnostic && !inputs.debug_arm64 && !inputs.compat_debug }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     container: debian:trixie
@@ -331,7 +337,7 @@ jobs:
           python3 tools/api_floor.py --abi x86_64 --min 26 android/build/outputs/apk/compat/release/*.apk
 
   verify:
-    if: ${{ !inputs.debug_arm64 }}
+    if: ${{ !inputs.debug_arm64 && !inputs.compat_debug }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container: debian:trixie
