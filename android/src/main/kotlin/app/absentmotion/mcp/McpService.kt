@@ -34,7 +34,8 @@ class McpService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFY_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(NOTIFY_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else startForeground(NOTIFY_ID, notification())
         if (!McpHost.listening || McpHost.port != settings.mcpPort || McpHost.token != settings.mcpToken) {
             val ok = McpHost.start(applicationContext, filesDir, settings.mcpPort, settings.mcpToken, { AppSettings(applicationContext).mcpEnabled }, app.absentmotion.BuildConfig.VERSION_NAME)
             if (!ok) {
