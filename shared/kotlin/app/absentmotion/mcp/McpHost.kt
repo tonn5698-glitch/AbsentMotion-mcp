@@ -22,6 +22,7 @@ object McpHost {
         private set
     private var projects: McpProjects? = null
     private var http: McpHttpServer? = null
+    private var server: McpServer? = null
     fun start(context: Context, data: File, listenPort: Int, listenToken: String, enabled: () -> Boolean, version: String): Boolean {
         stop()
         port = listenPort
@@ -30,6 +31,7 @@ object McpHost {
         val p = McpProjects(context, data)
         projects = p
         val s = McpServer(McpTools(p).all, enabled, version)
+        server = s
         val h = McpHttpServer(s, listenPort, { listenToken }, onState = { ok, err -> listening = ok; error = err })
         http = h
         h.start()
@@ -40,11 +42,16 @@ object McpHost {
     fun stop() {
         http?.stop()
         http = null
+        server = null
         listening = false
         error = null
         projects?.finish()
         projects = null
     }
+
+    fun handleText(text: String): JSONObject? = server?.handleText(text)
+
+    fun relayUrl(base: String): String = base.trim().trimEnd('/') + "/mcp?device=phone&token=$token"
 
     fun urls(context: Context): List<String> {
         val hosts = lanHosts()

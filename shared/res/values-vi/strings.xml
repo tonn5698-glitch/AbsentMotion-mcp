@@ -3861,4 +3861,8 @@
     <string name="mcp_new_token">Tạo token mới</string>
     <string name="mcp_service_running">Ứng dụng AI có thể sửa project (MCP)</string>
     <string name="mcp_service_stop">Dừng</string>
+    <string name="mcp_relay_switch">Chuyển tiếp qua Cloudflare Worker</string>
+    <string name="mcp_relay_note">Cho phép ứng dụng AI ngoài Wi-Fi kết nối tới điện thoại này qua Cloudflare Worker miễn phí của bạn. Điện thoại chủ động kết nối ra worker; không có gì lắng nghe trên mạng.</string>
+    <string name="mcp_relay_url">Địa chỉ Worker</string>
+    <string name="mcp_relay_address">Địa chỉ cho ứng dụng AI</string>
 </resources>

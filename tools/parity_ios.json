@@ -3,7 +3,7 @@
     "ui/home/McpRows.kt": {
       "swift": [],
       "reason": "Android MCP settings rows; the iPhone app has no MCP server yet",
-      "hash": "71469f1c8a1c"
+      "hash": "2bcb2cd56cb4"
     },
     "desk/DeskMenu.kt": {
       "swift": ["Core/DeskMenu.swift"],
@@ -711,7 +711,7 @@
     }
   },
   "strings": {
-    "Android MCP settings rows and notification, not on iPhone": ["desk_mcp_switch", "desk_mcp_copied", "mcp_address", "mcp_copy_json", "mcp_copy_url", "mcp_error", "mcp_mobile_note", "mcp_new_token", "mcp_off", "mcp_running", "mcp_service_running", "mcp_service_stop", "mcp_starting"],
+    "Android MCP settings rows and notification, not on iPhone": ["desk_mcp_switch", "desk_mcp_copied", "mcp_address", "mcp_copy_json", "mcp_copy_url", "mcp_error", "mcp_mobile_note", "mcp_new_token", "mcp_off", "mcp_running", "mcp_service_running", "mcp_service_stop", "mcp_starting", "mcp_relay_switch", "mcp_relay_note", "mcp_relay_url", "mcp_relay_address"],
     "VoiceOver says this in its own words, or the list fades instead of showing an arrow": ["a11y_select_layer", "export_more_below"],
     "only shown when a finished export waits for a separate save; the iPhone saves to Photos by itself": ["export_saving"],
     "Android notice for low-memory phones, not on iPhone": ["low_memory_body", "low_memory_title"],

@@ -3909,4 +3909,8 @@
     <string name="mcp_new_token">New token</string>
     <string name="mcp_service_running">AI apps can edit projects (MCP)</string>
     <string name="mcp_service_stop">Stop</string>
+    <string name="mcp_relay_switch">Cloudflare Worker relay</string>
+    <string name="mcp_relay_note">Lets AI apps outside your Wi-Fi reach this phone through your free Cloudflare Worker. The phone connects out to the worker; nothing listens on the network.</string>
+    <string name="mcp_relay_url">Worker address</string>
+    <string name="mcp_relay_address">Address for AI apps</string>
 </resources>

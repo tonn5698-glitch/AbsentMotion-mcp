@@ -43,10 +43,18 @@ class McpService : Service() {
                 return START_NOT_STICKY
             }
         }
+        if (settings.mcpRelayEnabled && settings.mcpRelayUrl.isNotBlank()) {
+            if (!McpRelay.running || McpRelay.baseUrl != settings.mcpRelayUrl.trim().trimEnd('/')) {
+                McpRelay.start(settings.mcpRelayUrl, settings.mcpToken)
+            }
+        } else {
+            McpRelay.stop()
+        }
         acquireWake()
         return START_STICKY
     }
     override fun onDestroy() {
+        McpRelay.stop()
         McpHost.stop()
         wake?.let { if (it.isHeld) it.release() }
         wake = null

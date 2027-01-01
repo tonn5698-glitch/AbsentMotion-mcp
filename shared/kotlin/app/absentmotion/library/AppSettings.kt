@@ -826,6 +826,16 @@ class AppSettings(internal val context: Context) {
         get() = mcpEnabledState
         set(value) { mcpEnabledState = value; prefs.edit().putBoolean("mcpEnabled", value).apply() }
 
+    private var mcpRelayEnabledState by mutableStateOf(prefs.getBoolean("mcpRelayEnabled", false))
+
+    var mcpRelayEnabled: Boolean
+        get() = mcpRelayEnabledState
+        set(value) { mcpRelayEnabledState = value; prefs.edit().putBoolean("mcpRelayEnabled", value).apply() }
+
+    var mcpRelayUrl: String
+        get() = prefs.getString("mcpRelayUrl", "") ?: ""
+        set(value) { prefs.edit().putString("mcpRelayUrl", value.trim()).apply() }
+
     private var mcpTokenState by mutableStateOf(
         prefs.getString("mcpToken", null)?.takeIf { it.length >= 16 } ?: newMcpToken().also { prefs.edit().putString("mcpToken", it).apply() },
     )

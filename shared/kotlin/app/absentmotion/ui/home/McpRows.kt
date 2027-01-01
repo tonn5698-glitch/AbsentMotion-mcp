@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import app.absentmotion.R
 import app.absentmotion.library.AppSettings
 import app.absentmotion.mcp.McpHost
+import app.absentmotion.mcp.McpRelay
 import app.absentmotion.platform.startMcpHost
 import app.absentmotion.platform.stopMcpHost
 import app.absentmotion.ui.theme.Am
@@ -58,6 +63,30 @@ internal fun McpMobileRows(settings: AppSettings) {
         ActionRow(stringResource(R.string.mcp_new_token), chevron = false) {
             settings.regenerateMcpToken()
             startMcpHost(context)
+        }
+        Divider(10.dp)
+        SwitchRow(stringResource(R.string.mcp_relay_switch), settings.mcpRelayEnabled, enabled = true) { on ->
+            settings.mcpRelayEnabled = on
+            startMcpHost(context)
+        }
+        Text(stringResource(R.string.mcp_relay_note), color = Am.HomeMid, fontSize = 12.sp, lineHeight = 16.sp)
+        if (settings.mcpRelayEnabled) {
+            var urlText by remember { mutableStateOf(settings.mcpRelayUrl) }
+            OutlinedTextField(
+                value = urlText,
+                onValueChange = { urlText = it; settings.mcpRelayUrl = it },
+                label = { Text(stringResource(R.string.mcp_relay_url)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { startMcpHost(context) }),
+            )
+            val relayAddress = if (settings.mcpRelayUrl.isBlank()) "" else McpHost.relayUrl(settings.mcpRelayUrl)
+            if (relayAddress.isNotEmpty()) {
+                Text(stringResource(R.string.mcp_relay_address), color = Am.HomeMid, fontSize = 12.sp)
+                Text(relayAddress, color = Am.HomeInk, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                DialogPill(stringResource(if (copied == "relay") R.string.desk_mcp_copied else R.string.mcp_copy_url), primary = false) { clipboard.setText(AnnotatedString(relayAddress)); copied = "relay" }
+            }
+            McpRelay.error?.let { Text(stringResource(R.string.mcp_error, it), color = Am.Accent, fontSize = 12.sp) }
         }
     }
 }
