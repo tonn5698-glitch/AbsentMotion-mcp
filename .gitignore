@@ -19,6 +19,7 @@ hs_err_pid*.log
 /testdata/test4k_hevc.mp4
 *.jks
 *.keystore
+!android/debug.keystore
 *.p12
 *.pem
 *.pfx

@@ -76,9 +76,20 @@ android {
         }
     }
 
+    val fixedDebugKeystore = file("debug.keystore")
+    if (fixedDebugKeystore.isFile) {
+        signingConfigs.create("fixedDebug") {
+            storeFile = fixedDebugKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("boolean", "TOOL_VERIFY_OFF", (toolVerificationOff || testerBuild).toString())
+            if (fixedDebugKeystore.isFile) signingConfig = signingConfigs.getByName("fixedDebug")
         }
         release {
             buildConfigField("boolean", "TOOL_VERIFY_OFF", testerBuild.toString())
