@@ -40,6 +40,15 @@ export class RelayDurableObject {
     const device = url.searchParams.get("device") || "phone";
     const body = await request.text();
     if (!body.trim()) return json({ error: "empty body" }, 400);
+
+    let msg = null;
+    try { msg = JSON.parse(body); } catch {}
+    if (msg && typeof msg === "object" && !Array.isArray(msg) && msg.id === undefined && typeof msg.method === "string") {
+      this.queue.push({ id: "n" + this.nextId++, device, body });
+      wakePoll(this);
+      return new Response(null, { status: 202 });
+    }
+
     const id = String(this.nextId++);
     const reply = new Promise((resolve) => this.pending.set(id, { resolve }));
     this.queue.push({ id, device, body });
@@ -91,6 +100,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/mcp" && request.method === "GET") {
+      return new Response(JSON.stringify({ error: "use POST" }), {
+        status: 405,
+        headers: { "content-type": "application/json", "allow": "POST" },
+      });
+    }
     const token = env.MCP_TOKEN || "";
     const auth = request.headers.get("authorization") || "";
     const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
@@ -98,7 +113,16 @@ export default {
     if (!token || (bearer !== token && queryToken !== token)) {
       return json({ error: "missing or wrong token" }, 401);
     }
+    if (url.pathname === "/mcp" && request.method === "POST") {
+      const raw = await request.clone().text();
+      let msg = null;
+      try { msg = JSON.parse(raw); } catch {}
+      if (msg && typeof msg === "object" && !Array.isArray(msg) && msg.id === undefined && typeof msg.method === "string") {
+        return new Response(null, { status: 202 });
+      }
+    }
     const id = env.RELAY.idFromName("absentmotion-relay");
     return env.RELAY.get(id).fetch(request.url, request);
   },
 };
+

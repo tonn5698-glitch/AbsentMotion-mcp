@@ -146,6 +146,10 @@ class McpTools(private val p: McpProjects) {
             Tool("redo", "Redo the last change this server undid on a project.", schema(listOf("project"), "project" to project()), false, true) { a, _ -> redo(a) },
             Tool("list_fonts", "List the fonts a text layer can use, with the font value for set_layer.", schema(emptyList(), "search" to str("Words to find in a font name.", max = 60)), true, false) { a, _ -> fonts(a) },
             Tool("list_media", "List the pictures, videos and sounds already inside a project.", schema(listOf("project"), "project" to project()), true, false) { a, _ -> media(a) },
+            Tool("render_frames", "Draw frames at several times with the real engine and return them as pictures.", schema(listOf("project", "times"), "project" to project(),
+                "times" to field("array", "The times in milliseconds, up to 8.").put("items", JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 86_400_000)).put("minItems", 1).put("maxItems", 8),
+                "max_side" to int("The longest side in pixels. Default 960.", 16, 1280)), true, false) { a, _ -> renderFrames(a) },
+            Tool("list_layer_sizes", "List each layer's size and centre position in project pixels.", schema(listOf("project"), "project" to project()), true, false) { a, _ -> layerSizes(a) },
         )
     }
 
@@ -606,6 +610,42 @@ class McpTools(private val p: McpProjects) {
             return JSONArray().put(JSONObject().put("type", "image").put("data", Base64.getEncoder().encodeToString(file.readBytes())).put("mimeType", "image/png"))
                 .put(JSONObject().put("type", "text").put("text", "Frame at $time ms, ${w}x$h."))
         } finally { file.delete() }
+    }
+
+    private fun renderFrames(a: JSONObject): JSONArray {
+        val scene = p.scene(a.getString("project"))
+        val times = a.getJSONArray("times")
+        val list = List(times.length()) { times.getInt(it) }
+        if (list.any { it > scene.totalTime }) throw ToolError("The project is only ${scene.totalTime} ms long.")
+        val side = (a.int("max_side") ?: 960).coerceAtMost(1280)
+        val scale = minOf(1.0, side.toDouble() / maxOf(scene.width, scene.height, 1))
+        val w = (scene.width * scale).roundToInt().coerceAtLeast(1)
+        val h = (scene.height * scale).roundToInt().coerceAtLeast(1)
+        val out = JSONArray()
+        for (time in list) {
+            val file = File.createTempFile("mcp-frame", ".png", p.context.cacheDir)
+            try {
+                if (!runBlocking { p.engine.stillPng(scene, time, w, h, file) }) throw ToolError("The frame at $time ms could not be drawn.")
+                out.put(JSONObject().put("type", "image").put("data", Base64.getEncoder().encodeToString(file.readBytes())).put("mimeType", "image/png"))
+                out.put(JSONObject().put("type", "text").put("text", "Frame at $time ms, ${w}x$h."))
+            } finally { file.delete() }
+        }
+        return out
+    }
+
+    private fun layerSizes(a: JSONObject): JSONArray {
+        val scene = p.scene(a.getString("project"))
+        fun sizeOf(l: Layer): Pair<Float, Float>? {
+            val node = l.node.children.firstOrNull { it.name == "property" && it["name"] == "size" } ?: return null
+            val parts = node["value"].orEmpty().split(',').mapNotNull { it.trim().toFloatOrNull() }
+            if (parts.size < 2) return null
+            return (parts[0] * 2) to (parts[1] * 2)
+        }
+        return text(JSONObject().put("width", scene.width).put("height", scene.height).put("layers", JSONArray(scene.layers.map { l ->
+            JSONObject().put("id", l.id).put("name", l.label.ifBlank { l.kind }).put("kind", kind(l))
+                .put("position", JSONArray(listOf(round(l.location[0]), round(l.location[1]))))
+                .also { o -> sizeOf(l)?.let { o.put("width", round(it.first)).put("height", round(it.second)) } }
+        })))
     }
 
     private fun undo(a: JSONObject): JSONArray = text(JSONObject().put("left", p.undo(a.getString("project"))))

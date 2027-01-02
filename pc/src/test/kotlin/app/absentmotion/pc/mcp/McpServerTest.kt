@@ -68,7 +68,7 @@ class McpServerTest {
         val names = List(list.length()) { list.getJSONObject(it).getString("name") }
         assertEquals(listOf("list_projects", "get_project", "create_project", "get_layer", "add_layer", "set_layer", "delete_layer", "duplicate_layer", "split_layer", "set_keyframe", "delete_keyframes",
             "list_effects", "describe_effect", "add_effect", "set_effect", "remove_effect", "render_frame", "undo", "add_marker", "export_video",
-            "set_project", "delete_project", "list_shapes", "list_markers", "delete_marker", "redo", "list_fonts", "list_media"), names)
+            "set_project", "delete_project", "list_shapes", "list_markers", "delete_marker", "redo", "list_fonts", "list_media", "render_frames", "list_layer_sizes"), names)
         for (i in 0 until list.length()) {
             val tool = list.getJSONObject(i)
             assertEquals(false, tool.getJSONObject("inputSchema").getBoolean("additionalProperties"))
@@ -264,7 +264,7 @@ class McpServerTest {
         assertEquals(0, process.exitValue())
         assertEquals(3, out.size)
         out.forEach { assertEquals("2.0", JSONObject(it).getString("jsonrpc")) }
-        assertEquals(28, JSONObject(out[1]).getJSONObject("result").getJSONArray("tools").length())
+        assertEquals(30, JSONObject(out[1]).getJSONObject("result").getJSONArray("tools").length())
         assertFalse(folder.resolve("err.txt").readText().contains("HeadlessException"))
     }
 
